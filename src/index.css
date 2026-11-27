@@ -14,8 +14,12 @@
   --primary: #17161C; --on-primary: #F7F5F0;
   --accent: #1F6F4F; --accent-soft: rgba(31, 111, 79, .12); --accent-strong: #17583E; --on-accent: #FFFFFF;
   --success: #2F7D55; --danger: #C0392B; --warning: #B9801F;
-  /* Chart series: spending, income, savings, then two spares. Distinct in hue and in lightness. */
-  --series-1: #1F6F4F; --series-2: #B4603A; --series-3: #3E6FA8; --series-4: #8A6BB1; --series-5: #9A7312;
+  /* Chart series. Three slots is all Kobo ever draws at once (in, out, saved), and these
+     three are checked for colour blindness and for contrast against both surfaces — the
+     brand green is a brand colour, not a data colour, so it isn't used to carry a series. */
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  /* One hue, light to dark, for "how much": category bars, heat. */
+  --ramp-1: #cce3fd; --ramp-2: #9dc8f7; --ramp-3: #6aabf1; --ramp-4: #338ced; --ramp-5: #2370cd; --ramp-6: #1757ac;
   --shadow: 0 1px 2px rgba(23, 22, 28, .04), 0 6px 24px rgba(23, 22, 28, .06);
   --shadow-lg: 0 12px 48px rgba(23, 22, 28, .18);
   color-scheme: light;
@@ -26,7 +30,9 @@
     --fg: #ECEAF2; --muted: #9A97A8; --faint: #6A6778; --primary: #ECE6D8; --on-primary: #111018;
     --accent: #6DBF95; --accent-soft: rgba(109, 191, 149, .14); --accent-strong: #8FD3AF; --on-accent: #10231A;
     --success: #6FBF8A; --danger: #EF7A6C; --warning: #E3AE5A;
-    --series-1: #6DBF95; --series-2: #E39270; --series-3: #8FB2F5; --series-4: #C0A3EE; --series-5: #E3C45A;
+    /* The same three hues, stepped for the dark surface rather than flipped. */
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --ramp-1: #0e3d7e; --ramp-2: #1757ac; --ramp-3: #2370cd; --ramp-4: #338ced; --ramp-5: #6aabf1; --ramp-6: #9dc8f7;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 24px rgba(0, 0, 0, .25);
     --shadow-lg: 0 12px 48px rgba(0, 0, 0, .5);
     color-scheme: dark;
@@ -37,7 +43,8 @@
   --fg: #ECEAF2; --muted: #9A97A8; --faint: #6A6778; --primary: #ECE6D8; --on-primary: #111018;
   --accent: #6DBF95; --accent-soft: rgba(109, 191, 149, .14); --accent-strong: #8FD3AF; --on-accent: #10231A;
   --success: #6FBF8A; --danger: #EF7A6C; --warning: #E3AE5A;
-  --series-1: #6DBF95; --series-2: #E39270; --series-3: #8FB2F5; --series-4: #C0A3EE; --series-5: #E3C45A;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  --ramp-1: #0e3d7e; --ramp-2: #1757ac; --ramp-3: #2370cd; --ramp-4: #338ced; --ramp-5: #6aabf1; --ramp-6: #9dc8f7;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 24px rgba(0, 0, 0, .25);
   --shadow-lg: 0 12px 48px rgba(0, 0, 0, .5);
   color-scheme: dark;
