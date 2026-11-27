@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kobo privacy</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 16px;color:#17161C;background:#F7F5F0}h1,h2{font-family:Georgia,serif;font-weight:500}a{color:#1F6F4F}code{font-size:.9em}@media(prefers-color-scheme:dark){body{background:#111018;color:#ECEAF2}a{color:#86C4A2}}</style></head>
+<body>
+<h1>Kobo and your money data</h1>
+<p>Kobo is a website with no server of its own. It is served as plain files by GitHub Pages and runs entirely in your browser. There is no account to make, no database and nowhere for your figures to be collected.</p>
+<h2>Where your data lives</h2>
+<ul>
+<li><b>On your device</b>, in your browser's storage, so Kobo opens instantly and works offline.</li>
+<li><b>In your own Google Drive</b>, in a folder called “Kobo”, if you connect Google. Kobo uses the <code>drive.file</code> permission, so it can only see files it made itself, never the rest of your Drive. Receipt photos you attach go in the same folder.</li>
+</ul>
+<h2>What leaves your device, and when</h2>
+<ul>
+<li><b>Exchange rates</b>: once a day Kobo asks <code>open.er-api.com</code> for the day's rates. It sends nothing about you — just a request for the rate list. Turn it off in Settings and type your own rates instead.</li>
+<li><b>Google Drive</b>: only if you connect it, and only the Kobo folder.</li>
+<li><b>Gemini</b>: only if you add your own key, and only the text or receipt photo you ask about. It goes from your device straight to Google. Google's free tier may use it to improve its products. The key is kept on your device and in your Drive folder.</li>
+<li><b>A plan feed</b>: if you turn it on, Kobo writes a small list of upcoming bills and loan repayments to its Drive folder so another app of yours (Cadence) can show them. It holds amounts and who they are owed to, and it never leaves your Drive.</li>
+</ul>
+<h2>The lock</h2>
+<p>The optional PIN hides Kobo behind a passcode on this device and locks it again when you leave it idle. It is a lock on the screen, not encryption: someone with full access to your unlocked device and its browser storage could still read the underlying file. For anything you need encrypted, keep it out of Kobo.</p>
+<h2>Nobody else</h2>
+<p>No analytics, no ads, no trackers, no accounts. The author of Kobo cannot see your money. Disconnecting Google in Settings removes Kobo's access; you can also remove it at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. “Clear this device” in Settings removes the copy stored here.</p>
+<p><a href="./">Back to Kobo</a></p>
+</body></html>

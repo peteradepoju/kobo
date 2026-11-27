@@ -1,0 +1,21 @@
+{
+  "name": "Kobo",
+  "short_name": "Kobo",
+  "description": "A quiet money book: spending, savings, loans and bills, kept in your own Google Drive.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#F7F5F0",
+  "theme_color": "#F7F5F0",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Money out", "short_name": "Spent", "url": "./transactions?add=expense" },
+    { "name": "Money in", "short_name": "Received", "url": "./transactions?add=income" }
+  ]
+}
