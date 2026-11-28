@@ -597,6 +597,7 @@ function AboutCard() {
       </p>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
         <a href={`${import.meta.env.BASE_URL}privacy.html`} className="text-accent underline">Privacy</a>
+        <a href={`${import.meta.env.BASE_URL}terms.html`} className="text-accent underline">Terms</a>
         <a href="https://github.com/peteradepoju/kobo" target="_blank" rel="noreferrer" className="text-accent underline">Source</a>
         <a href="https://peteradepoju.github.io/cadence/" target="_blank" rel="noreferrer" className="text-accent underline">Cadence, the planner</a>
       </div>
