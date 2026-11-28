@@ -17,6 +17,7 @@ import { askPermission, canNotify } from "../lib/notify";
 import { fetchRates, RatesError, setManualRate } from "../lib/rates";
 import { CURRENCIES, catEmoji, money as fmtMoney } from "../lib/money";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
+import { hapticsOn, setHaptics } from "../lib/haptics";
 import { forgetSyncMeta, syncNow, useSync } from "../lib/sync";
 import { setSettings, useSettings } from "../lib/store";
 
@@ -52,6 +53,11 @@ function MoneyCard() {
         <select value={s.base} onChange={e => setSettings({ base: e.target.value })} className="field h-11 max-w-xs">
           {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.symbol} {c.name} ({c.code})</option>)}
         </select>
+      </label>
+      <label className="mt-4 flex items-center gap-2 text-[13px]">
+        <Toggle on={hapticsOn()} onChange={setHaptics} label="Buzz when you tap" />
+        Buzz when you tap
+        <span className="text-[11.5px] text-faint">(phones only)</span>
       </label>
       <label className="mt-4 block text-[13px]">
         <span className="font-medium">Theme</span>
@@ -450,8 +456,37 @@ function LockCard() {
 function PinModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [a, setA] = useState("");
   const [b, setB] = useState("");
+  const [offer, setOffer] = useState(false);
+  const [canBio, setCanBio] = useState(false);
+  useEffect(() => { void biometricAvailable().then(setCanBio); }, []);
   const short = a.length < 4;
   const mismatch = !!b && a !== b;
+
+  // Straight after the PIN is set: the one moment the fingerprint offer makes sense.
+  if (offer) {
+    return (
+      <Modal open={open} onClose={() => { setOffer(false); onClose(); }} title="Unlock with your fingerprint?">
+        <p className="mb-4 text-[13px] text-muted">
+          Your PIN is set. On this device you can open Kobo with your fingerprint or face instead of typing it —
+          the PIN still works, and is still what Kobo checks underneath.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => { setOffer(false); onClose(); }}>Not now</Button>
+          <Button
+            variant="primary"
+            onClick={async () => {
+              const ok = await enableBiometric();
+              toast(ok ? "Fingerprint unlock is on" : "Your device didn't register it", ok ? {} : { tone: "error" });
+              setOffer(false);
+              onClose();
+            }}
+          >
+            <Fingerprint size={15} /> Use my fingerprint
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal open={open} onClose={onClose} title={hasPin() ? "Change the PIN" : "Set a PIN"}>
       <form
@@ -461,6 +496,8 @@ function PinModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           await setPin(a);
           toast("PIN set on this device");
           setA(""); setB("");
+          // Offer the fingerprint here rather than hiding it in a toggle below.
+          if (canBio && !biometricOn()) { setOffer(true); return; }
           onClose();
         }}
         className="space-y-3"

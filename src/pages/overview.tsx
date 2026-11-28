@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { AlertTriangle, ChevronRight, HandCoins, Lightbulb, Pencil, PiggyBank, Repeat, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Page } from "../components/shell";
+import { PhoneOverview } from "./overview-phone";
 import { Bars, CategoryBars } from "../components/charts";
-import { Button, Modal, MonthNav, Note, Panel, Tile, cx, toast } from "../components/ui";
+import { Button, Modal, MonthNav, Note, Panel, Tile, cx, toast, useIsMobile } from "../components/ui";
 import { Amount } from "../components/amount";
 import { balance, insights, owing, savingsTotal, summarize } from "../lib/compute";
 import { monthsBack } from "../lib/compute";
@@ -14,6 +15,13 @@ import { setSettings, useColl, useSettings } from "../lib/store";
 import { editTx } from "../lib/ui-state";
 
 export function OverviewPage() {
+  // A phone is held in one hand for ten seconds: it gets a glance, not a page of charts.
+  const mobile = useIsMobile();
+  if (mobile) return <PhoneOverview />;
+  return <WideOverview />;
+}
+
+function WideOverview() {
   const [month, setMonth] = useState(thisMonth());
   const s = useSettings();
   const tx = useColl("transactions");

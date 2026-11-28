@@ -10,6 +10,7 @@ import { syncNow, useSync } from "../lib/sync";
 import { hasPin, lockNow } from "../lib/lock";
 import { openPalette, openTx } from "../lib/ui-state";
 import { useColl, useSettings } from "../lib/store";
+import { buzz } from "../lib/haptics";
 import { missed } from "../lib/bill-math";
 import { owing } from "../lib/compute";
 import { today as todayFn } from "../lib/dates";
@@ -126,7 +127,7 @@ function MobileNav() {
   const loc = useLocation();
   useEffect(() => setMore(false), [loc.pathname]);
   const tab = (to: string, label: string, Icon: typeof Wallet, end = false, badge = 0) => (
-    <NavLink key={to} to={to} end={end} className={({ isActive }) => cx("flex flex-1 flex-col items-center gap-0.5 pb-1 pt-2 text-[11px]", isActive ? "text-fg" : "text-muted")}>
+    <NavLink key={to} to={to} end={end} onClick={() => buzz("tap")} className={({ isActive }) => cx("flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2.5 text-[11px]", isActive ? "text-fg" : "text-muted")}>
       <span className="relative">
         <Icon size={21} strokeWidth={1.8} />
         {!!badge && <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] tabular text-white">{badge}</span>}
@@ -136,19 +137,23 @@ function MobileNav() {
   );
   return (
     <>
-      <button
-        aria-label="Add money out" onClick={() => openTx({ kind: "expense" })}
-        className="fixed bottom-[76px] right-4 z-30 grid size-14 place-items-center rounded-full bg-accent text-on-accent shadow-float md:hidden"
-        style={{ marginBottom: "env(safe-area-inset-bottom)" }}
-      >
-        <Plus size={26} />
-      </button>
+      {/* The home screen has Money out and Money in across the card, so a floating + there
+          would only cover what you came to read. Everywhere else it is the quickest way in. */}
+      {loc.pathname !== "/" && (
+        <button
+          aria-label="Add money out" onClick={() => { buzz("tap"); openTx({ kind: "expense" }); }}
+          className="fixed bottom-[76px] right-4 z-30 grid size-14 place-items-center rounded-full bg-accent text-on-accent shadow-float md:hidden"
+          style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+        >
+          <Plus size={26} />
+        </button>
+      )}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-bg/95 backdrop-blur safe-bottom md:hidden">
         {tab("/", "Overview", LayoutGrid, true)}
         {tab("/transactions", "Entries", Receipt)}
         {tab("/bills", "Bills", Repeat, false, badges.billsDue)}
         {tab("/loans", "Owing", HandCoins, false, badges.loansOverdue)}
-        <button onClick={() => setMore(true)} className="flex flex-1 flex-col items-center gap-0.5 pb-1 pt-2 text-[11px] text-muted">
+        <button onClick={() => { buzz("tap"); setMore(true); }} className="flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2.5 text-[11px] text-muted">
           <Menu size={21} strokeWidth={1.8} />More
         </button>
       </nav>

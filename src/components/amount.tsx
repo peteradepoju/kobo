@@ -4,7 +4,7 @@ import { CURRENCIES, cleanAmountInput, money, parseAmount, symbolOf, withCommas 
 import { cx } from "./ui";
 
 /** The big amount box. One job: let a thumb type a number fast and see what it means. */
-export function Amount({ raw, setRaw, currency, onCurrency, label, tone, autoFocus, quick }: {
+export function Amount({ raw, setRaw, currency, onCurrency, label, tone, autoFocus, quick, noKeyboard }: {
   raw: string;
   setRaw: (v: string) => void;
   currency: string;
@@ -14,6 +14,8 @@ export function Amount({ raw, setRaw, currency, onCurrency, label, tone, autoFoc
   autoFocus?: boolean;
   /** The +500 / +1k chips, for the entry sheet. */
   quick?: number[];
+  /** On a phone Kobo's own keypad types into this, so the OS keyboard must stay shut. */
+  noKeyboard?: boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const value = parseAmount(raw);
@@ -37,7 +39,8 @@ export function Amount({ raw, setRaw, currency, onCurrency, label, tone, autoFoc
         <input
           ref={ref}
           autoFocus={autoFocus}
-          inputMode="decimal"
+          inputMode={noKeyboard ? "none" : "decimal"}
+          readOnly={noKeyboard}
           autoComplete="off"
           enterKeyHint="done"
           aria-label="Amount"

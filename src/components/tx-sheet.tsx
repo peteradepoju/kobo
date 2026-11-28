@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
-import { CalendarDays, Camera, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { CalendarDays, Camera, ChevronDown, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { Amount, QUICK_ADDS } from "./amount";
-import { Button, Modal, cx, toast, useConfirm } from "./ui";
+import { Button, Modal, cx, toast, useConfirm, useIsMobile } from "./ui";
 import { addCategory, addTransaction, categoriesByUse, deleteTransaction, editTransaction, recentLike } from "../lib/actions";
 import { aiReady, readReceipt } from "../lib/ai";
 import { aiMessage } from "../lib/gemini";
@@ -12,6 +12,22 @@ import type { Transaction } from "../lib/model";
 import { closeTx, useUI } from "../lib/ui-state";
 import { useRec, useSettings, useVersion } from "../lib/store";
 import { Receipts } from "./receipts";
+import { Keypad } from "./keypad";
+import { buzz } from "../lib/haptics";
+
+/** What the folded-away details add up to, so nothing is hidden without a trace. */
+function summary({ kind, method, day, time, note, files }: {
+  kind: Transaction["kind"]; method: string; day: string; time: string | null; note: string; files: string[];
+}) {
+  const bits = [
+    kind === "expense" ? METHOD_SHORT[method] : null,
+    day === todayFn() ? "Today" : day === addDays(todayFn(), -1) ? "Yesterday" : day,
+    time ? niceTime(time) : null,
+    note.trim() || null,
+    files.length ? `${files.length} receipt${files.length === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
+  return bits.join(" · ");
+}
 
 /** Add or change an entry. Built for thumbs: big amount, everything else a tap. */
 export function TxSheet() {
@@ -38,6 +54,8 @@ function Form({ editing, draft }: { editing: Transaction | null; draft: Partial<
   const [time, setTime] = useState<string | null>(editing?.time ?? draft.time ?? null);
   const [note, setNote] = useState(editing?.note ?? draft.note ?? "");
   const [files, setFiles] = useState<string[]>(editing?.files ?? draft.files ?? []);
+  const mobile = useIsMobile();
+  const [details, setDetails] = useState(false);
   const [allCats, setAllCats] = useState(false);
   const [newCat, setNewCat] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
@@ -74,7 +92,7 @@ function Form({ editing, draft }: { editing: Transaction | null; draft: Partial<
   };
 
   const save = (again = false) => {
-    if (!value) { toast("Enter an amount, like 2500 or 5k", { tone: "error" }); return; }
+    if (!value) { buzz("warn"); toast("Enter an amount, like 2500 or 5k", { tone: "error" }); return; }
     const row = {
       kind, amount: value, currency,
       category: category || (kind === "expense" ? "Other" : "Other income"),
@@ -88,6 +106,7 @@ function Form({ editing, draft }: { editing: Transaction | null; draft: Partial<
       return;
     }
     addTransaction(row);
+    buzz("bump");
     toast(`${kind === "expense" ? "Money out" : "Money in"}: ${money(value, currency)}`, { sub: category || undefined });
     if (again) { setRaw(""); setNote(""); setFiles([]); } else closeTx();
   };
@@ -95,7 +114,7 @@ function Form({ editing, draft }: { editing: Transaction | null; draft: Partial<
   const tone = kind === "expense" ? "expense" : "income";
   return (
     <form onSubmit={e => { e.preventDefault(); save(); }} className="flex flex-col">
-      <div className="space-y-4 px-4 pb-4 pt-4 sm:px-5">
+      <div className={cx("px-4 pt-3 sm:px-5", mobile ? "space-y-2.5 pb-3" : "space-y-4 pb-4")}>
         <div className="flex items-center gap-2">
           <div className="flex flex-1 rounded-xl bg-surface-2 p-1">
             {(["expense", "income"] as const).map(k => (
@@ -114,9 +133,9 @@ function Form({ editing, draft }: { editing: Transaction | null; draft: Partial<
           </button>
         </div>
 
-        <Amount raw={raw} setRaw={setRaw} currency={currency} onCurrency={setCurrency} tone={tone} autoFocus quick={QUICK_ADDS} />
+        <Amount raw={raw} setRaw={setRaw} currency={currency} onCurrency={setCurrency} tone={tone} autoFocus={!mobile} quick={mobile ? undefined : QUICK_ADDS} noKeyboard={mobile} />
 
-        {recent.length > 0 && (
+        {!mobile && recent.length > 0 && (
           <div>
             <p className="mb-1.5 text-[12px] font-medium text-muted">Again</p>
             <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
@@ -137,21 +156,38 @@ function Form({ editing, draft }: { editing: Transaction | null; draft: Partial<
 
         <div>
           <p className="mb-1.5 text-[12px] font-medium text-muted">Category</p>
-          <div className="grid grid-cols-4 gap-1.5">
-            {shown.map(c => {
-              const on = category === c;
-              return (
-                <button
-                  type="button" key={c} onClick={() => setCategory(on ? "" : c)} aria-pressed={on} title={c}
-                  className={cx("flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-1 py-1.5 text-center transition-colors",
-                    on ? "border-accent bg-accent-soft" : "border-border hover:bg-surface-2")}
-                >
-                  <span className="text-[20px] leading-none">{catEmoji(c, kind)}</span>
-                  <span className={cx("line-clamp-2 text-[10.5px] leading-tight", on ? "font-medium text-accent-strong" : "text-muted")}>{c}</span>
-                </button>
-              );
-            })}
-          </div>
+          {mobile ? (
+            <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 no-scrollbar">
+              {shown.map(c => {
+                const on = category === c;
+                return (
+                  <button
+                    type="button" key={c} onClick={() => { buzz("tap"); setCategory(on ? "" : c); }} aria-pressed={on}
+                    className={cx("flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors",
+                      on ? "border-accent bg-accent-soft font-medium text-accent-strong" : "border-border text-muted")}
+                  >
+                    <span className="text-[16px] leading-none">{catEmoji(c, kind)}</span>{c}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-4 gap-1.5">
+              {shown.map(c => {
+                const on = category === c;
+                return (
+                  <button
+                    type="button" key={c} onClick={() => setCategory(on ? "" : c)} aria-pressed={on} title={c}
+                    className={cx("flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-1 py-1.5 text-center transition-colors",
+                      on ? "border-accent bg-accent-soft" : "border-border hover:bg-surface-2")}
+                  >
+                    <span className="text-[20px] leading-none">{catEmoji(c, kind)}</span>
+                    <span className={cx("line-clamp-2 text-[10.5px] leading-tight", on ? "font-medium text-accent-strong" : "text-muted")}>{c}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="mt-1.5 flex items-center gap-3 text-[12px]">
             {ordered.length > 8 && (
               <button type="button" onClick={() => setAllCats(v => !v)} className="text-accent">
@@ -174,6 +210,21 @@ function Form({ editing, draft }: { editing: Transaction | null; draft: Partial<
           </div>
         </div>
 
+        {mobile && (
+          <button
+            type="button"
+            onClick={() => { buzz("tap"); setDetails(d => !d); }}
+            className="flex w-full items-center gap-2 rounded-xl bg-surface-2/60 px-3 py-2.5 text-[13px] text-muted"
+          >
+            <span className="flex-1 text-left">
+              {details ? "Fewer details" : summary({ kind, method, day, time, note, files })}
+            </span>
+            <ChevronDown size={15} className={cx("transition-transform", details && "rotate-180")} />
+          </button>
+        )}
+
+        {(!mobile || details) && (
+          <>
         {kind === "expense" && (
           <div>
             <p className="mb-1.5 text-[12px] font-medium text-muted">Paid by</p>
@@ -239,9 +290,22 @@ function Form({ editing, draft }: { editing: Transaction | null; draft: Partial<
             onRemove={async id => { setFiles(f => f.filter(x => x !== id)); await deleteFile(id); }}
           />
         )}
+          </>
+        )}
+
+        {mobile && (
+          <Keypad
+            value={raw}
+            onChange={setRaw}
+            onDone={() => save()}
+            doneLabel={value ? `Save ${money(value, currency)}` : "Save"}
+            disabled={!value}
+          />
+        )}
+
       </div>
 
-      <div className="sticky bottom-0 flex items-center gap-2 border-t border-border bg-surface px-4 py-3 safe-bottom sm:px-5">
+      <div className={cx("sticky bottom-0 items-center gap-2 border-t border-border bg-surface px-4 py-3 safe-bottom sm:px-5", mobile && !editing ? "hidden" : "flex")}>
         {editing ? (
           <Button
             type="button" variant="ghost" className="text-danger"
