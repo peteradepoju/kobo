@@ -278,13 +278,7 @@ function GoogleCard() {
             <Button variant="primary" onClick={() => void connect({ prompt: "select_account" }).then(ok => { if (ok) void syncNow(); })} disabled={g.busy}>
               {g.busy ? <Loader2 size={15} className="animate-spin" /> : <Cloud size={15} />} Connect Google Drive
             </Button>
-          ) : (
-            <Note>
-              <span>
-                This copy of Kobo has no Google client ID yet, so there's nothing to connect to. See <b>SETUP.md</b> in the repository, then paste the ID below.
-              </span>
-            </Note>
-          )}
+          ) : <SetUpSync />}
         </>
       )}
 
@@ -292,16 +286,104 @@ function GoogleCard() {
         {editing ? (
           <div className="flex flex-wrap items-center gap-2">
             <input value={id} onChange={e => setId(e.target.value)} aria-label="Google client ID" placeholder="…apps.googleusercontent.com" className="field h-10 min-w-0 flex-1 font-mono text-[12px]" />
-            <Button size="sm" variant="primary" onClick={() => { setClientId(id.trim()); setEditing(false); toast(id.trim() ? "Client ID saved on this device" : "Client ID removed"); }}>Save</Button>
+            <Button
+              size="sm" variant="primary"
+              onClick={() => {
+                const v = id.trim();
+                if (v && !v.endsWith(".apps.googleusercontent.com")) {
+                  toast("That doesn't look like a client ID", { sub: "Google's ends in .apps.googleusercontent.com — copy the Client ID, not the secret or the project name.", tone: "error" });
+                  return;
+                }
+                setClientId(v);
+                setEditing(false);
+                if (!v) { toast("Client ID removed"); return; }
+                // This click is the tap Google needs to allow its pop-up, so go straight there.
+                void connect({ prompt: "select_account" }).then(ok => { if (ok) void syncNow(); });
+              }}
+            >
+              Save and connect
+            </Button>
             <Button size="sm" variant="ghost" onClick={() => { setId(clientId()); setEditing(false); }}>Cancel</Button>
           </div>
         ) : (
-          <button onClick={() => setEditing(true)} className="text-[12px] text-muted hover:text-fg">
-            {clientId() ? "Change the Google client ID" : "Paste a Google client ID"} ({clientId() ? `${clientId().slice(0, 12)}…` : "none set"})
-          </button>
+          clientId() ? (
+            <button onClick={() => setEditing(true)} className="text-[12px] text-muted hover:text-fg">
+              Change the Google client ID ({clientId().slice(0, 12)}…)
+            </button>
+          ) : (
+            <Button size="sm" variant="primary" onClick={() => setEditing(true)}>Paste the client ID</Button>
+          )
         )}
       </div>
     </Panel>
+  );
+}
+
+/**
+ * Google needs to know which app is asking before it will let anyone sign in, and that means
+ * one free client ID of your own. The steps are short but easy to get wrong, so they are here
+ * rather than in a file on GitHub, with the one value Google is fussy about — the web address
+ * it must trust — ready to copy.
+ */
+function SetUpSync() {
+  const origin = typeof location === "undefined" ? "" : location.origin;
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(origin); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    catch { toast("Copy it by hand: " + origin, { tone: "error" }); }
+  };
+  const step = "grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent-strong";
+  return (
+    <div className="rounded-xl border border-border bg-surface-2/40 p-4">
+      <p className="mb-1 text-[13.5px] font-semibold">Sync needs a Google client ID</p>
+      <p className="mb-3 text-[12.5px] text-muted">
+        It is free, takes about five minutes, and it is what lets Kobo ask for permission to use <i>its own folder</i> in your Drive — nothing else.
+        Do it once; every device you sign in on then stays in step.
+      </p>
+      <ol className="space-y-2.5 text-[12.5px]">
+        <li className="flex gap-2">
+          <span className={step}>1</span>
+          <span><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer" className="text-accent underline">Create a Google Cloud project</a> and call it Kobo.</span>
+        </li>
+        <li className="flex gap-2">
+          <span className={step}>2</span>
+          <span>Turn on the <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noreferrer" className="text-accent underline">Google Drive API</a> for it.</span>
+        </li>
+        <li className="flex gap-2">
+          <span className={step}>3</span>
+          <span>
+            Under <b>Google Auth Platform → Branding</b>, name the app Kobo, give your email, and set the audience to <b>External</b>.
+            Then under <b>Audience</b>, add your own Google account as a <b>test user</b> — without that, Google won't let you in.
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <span className={step}>4</span>
+          <span>
+            Under <b>Data access</b>, add the scope <code className="rounded bg-surface px-1 text-[11.5px]">drive.file</code>. It is the narrow one: Kobo sees only the files it made itself.
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <span className={step}>5</span>
+          <div className="min-w-0">
+            <span><a href="https://console.cloud.google.com/apis/credentials/oauthclient" target="_blank" rel="noreferrer" className="text-accent underline">Create an OAuth client</a> of type <b>Web application</b>. Under <b>Authorised JavaScript origins</b>, add exactly this:</span>
+            <div className="mt-1.5 flex items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-2 py-1.5 font-mono text-[12px]">{origin}</code>
+              <Button size="sm" variant={copied ? "primary" : "outline"} onClick={() => void copy()}>
+                {copied ? <><Check size={13} /> Copied</> : "Copy"}
+              </Button>
+            </div>
+            <p className="mt-1 text-[11.5px] text-faint">Leave the redirect URIs empty — Kobo uses Google's pop-up, which doesn't use them.</p>
+          </div>
+        </li>
+        <li className="flex gap-2">
+          <span className={step}>6</span>
+          <span>Copy the <b>Client ID</b> it gives you and paste it below. It is public by design; there is no secret to keep.</span>
+        </li>
+      </ol>
+      <p className="mt-3 text-[11.5px] text-faint">
+        Already have a client ID from another app of yours on this same web address? It will work here as it is — but the two apps then share one identity, so each can see the files the other made in your Drive.
+      </p>
+    </div>
   );
 }
 

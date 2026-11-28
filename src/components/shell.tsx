@@ -42,7 +42,7 @@ export function SyncBadge({ compact }: { compact?: boolean }) {
   if (!g.account) {
     return compact ? null : (
       <button onClick={() => nav("/settings")} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-surface-2 hover:text-fg">
-        <CloudOff size={14} /> On this device only
+        <CloudOff size={14} /> Not syncing — set it up
       </button>
     );
   }
