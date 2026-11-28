@@ -6,6 +6,13 @@ import tailwindcss from "@tailwindcss/vite";
 // BASE_PATH lets a fork or a custom domain change it (use "/" for a custom domain).
 const base = process.env.BASE_PATH ?? "/kobo/";
 
+// GitHub Actions passes a repository variable that was never set as an empty string, and an
+// empty value in the environment still outranks .env.production — which would quietly build a
+// copy of Kobo with no Google client ID, and no clue why sync had stopped working. Dropping it
+// when it is empty lets either route work: the repository variable when it is set, the file
+// otherwise.
+if (process.env.VITE_GOOGLE_CLIENT_ID === "") delete process.env.VITE_GOOGLE_CLIENT_ID;
+
 export default defineConfig({
   base,
   plugins: [react(), tailwindcss()],
