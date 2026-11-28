@@ -13,8 +13,12 @@ export class FileTooBig extends Error {
   constructor() { super("That file is over 8MB. Photograph the receipt rather than scanning it, or crop it first."); }
 }
 
-/** Keeps a file and returns its record. Photos are shrunk first, so a receipt costs little. */
-export async function saveFile(file: File | Blob, name = "receipt.jpg"): Promise<FileRec> {
+/**
+ * Keeps a file and returns its record along with the bytes actually stored. Photos are shrunk
+ * first, so a receipt costs little to keep, to sync — and to send to Gemini, which is why the
+ * stored blob comes back rather than the caller reaching for the original again.
+ */
+export async function saveFile(file: File | Blob, name = "receipt.jpg"): Promise<{ rec: FileRec; blob: Blob }> {
   const smaller = file.type.startsWith("image/") ? await shrinkImage(file) : file;
   if (smaller.size > MAX_FILE_BYTES) throw new FileTooBig();
   const id = newId();
@@ -29,7 +33,7 @@ export async function saveFile(file: File | Blob, name = "receipt.jpg"): Promise
   };
   const { id: _id, ...rest } = rec;
   put("files", id, rest);
-  return rec;
+  return { rec, blob: smaller };
 }
 
 export async function deleteFile(id: string) {

@@ -53,11 +53,12 @@ function Form({ editing, draft }: { editing: Transaction | null; draft: Partial<
   /** A photo of a receipt, read by your own Gemini key, fills in what it can see. */
   const onPhoto = async (file: File) => {
     try {
-      const rec = await saveFile(file);
+      const { rec, blob } = await saveFile(file);
       setFiles(f => [...f, rec.id]);
       if (!aiReady()) { toast("Receipt attached", { sub: "Add a Gemini key under Settings → AI to have it read automatically." }); return; }
       setReading(true);
-      const blob = file;
+      // The shrunk copy, not the camera's original: it reads just as well and costs a
+      // fraction of the data and of your free Gemini allowance.
       const got = await readReceipt(blob);
       if (got.amount && !value) setRaw(String(got.amount));
       if (got.category && !category) setCategory(got.category);
