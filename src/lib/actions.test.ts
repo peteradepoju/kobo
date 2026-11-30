@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { _reset, all, get, settings } from "./store";
 import {
   addCategory, addLoan, addTransaction, categoryList, deleteLoan, deletePayment, deleteTransaction,
-  addBill, payBill, payLoan, removeCategory, restoreCategory, setBudget, unpayBill,
+  addBill, payBill, payLoan, removeCategory, renameCategory, restoreCategory, setBudget, unpayBill,
 } from "./actions";
 
 beforeEach(() => _reset());
@@ -140,5 +140,37 @@ describe("your own categories", () => {
     addCategory("expense", "travel");
     expect(categoryList("expense")).toContain("Travel");
     expect(settings().ownExpense).toEqual([]);
+  });
+});
+
+describe("renaming a category", () => {
+  it("renames a built-in and moves the entries that used it", () => {
+    const t = addTransaction({ kind: "expense", amount: 5000, category: "Transport" });
+    renameCategory("expense", "Transport", "Okada & bus");
+    expect(categoryList("expense")).toContain("Okada & bus");
+    expect(categoryList("expense")).not.toContain("Transport");
+    expect(get("transactions", t.id)!.category).toBe("Okada & bus");
+  });
+  it("renames one of your own categories", () => {
+    addCategory("expense", "Tailoring", "🧵");
+    const t = addTransaction({ kind: "expense", amount: 2000, category: "Tailoring" });
+    renameCategory("expense", "Tailoring", "Sewing");
+    expect(settings().ownExpense).toEqual(["Sewing"]);
+    expect(settings().categoryEmoji.Sewing).toBe("🧵");
+    expect(get("transactions", t.id)!.category).toBe("Sewing");
+  });
+  it("won't rename onto a name that already exists", () => {
+    renameCategory("expense", "Transport", "Fuel (car)");
+    expect(categoryList("expense")).toContain("Transport");
+  });
+  it("won't rename the catch-all", () => {
+    renameCategory("expense", "Other", "Misc");
+    expect(categoryList("expense")).toContain("Other");
+  });
+  it("renaming a built-in back to its original name forgets the rename", () => {
+    renameCategory("expense", "Transport", "Okada");
+    renameCategory("expense", "Okada", "Transport");
+    expect(categoryList("expense")).toContain("Transport");
+    expect(settings().categoryRenames).toEqual({});
   });
 });

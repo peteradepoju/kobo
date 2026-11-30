@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 import { Page } from "../components/shell";
 import { Button, Modal, Note, Panel, Popover, Toggle, cx, toast, useConfirm } from "../components/ui";
-import { addCategory, builtInNames, categoryList, removeCategory, restoreCategory, setCategoryEmoji } from "../lib/actions";
+import { addCategory, builtInNames, categoryList, removeCategory, renameCategory, restoreCategory, setCategoryEmoji } from "../lib/actions";
+import { EMOJIS } from "../lib/emojis";
 import { aiMessage, AI_STUDIO_URL, checkKey, KEY_PROBLEM, MODELS } from "../lib/gemini";
 import { clientId, connect, setClientId, signOut, useGoogle } from "../lib/google";
 import { folderUrl } from "../lib/drive";
@@ -126,13 +127,14 @@ function RatesCard() {
   );
 }
 
-const EMOJIS = ["🏷️", "👗", "🧵", "💇", "🐶", "👶", "🚗", "🔧", "📚", "🎮", "🏋️", "☕", "🍼", "💄", "🛠️", "🎁", "💒", "🙏", "🏥", "📱", "💻", "🧾", "🪙", "🏡", "✂️", "🎵", "⚽", "🍺", "🧴", "🚕", "🛵", "🌾"];
-
 function CategoriesCard() {
   const s = useSettings();
   const [kind, setKind] = useState<"expense" | "income">("expense");
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("🏷️");
+  const [editing, setEditing] = useState<string | null>(null); // the category being renamed
+  const [draft, setDraft] = useState("");
+  const saveRename = () => { if (editing) renameCategory(kind, editing, draft); setEditing(null); };
   const list = categoryList(kind);
   const builtIn = builtInNames(kind);
   const hidden = s.hiddenCategories.filter(h => builtIn.includes(h));
@@ -151,29 +153,34 @@ function CategoriesCard() {
         </div>
       }
     >
-      <p className="mb-3 text-[12px] text-muted">Keep only what fits your life. Removing one leaves the entries that already use it alone.</p>
+      <p className="mb-3 text-[12px] text-muted">Make them yours: tap the icon to change it, tap the name to rename it. Renaming moves entries that already use it. Removing one leaves those entries alone.</p>
       <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
         {list.map(c => {
           const own = !builtIn.includes(c);
           const keep = c === "Other" || c === "Other income";
           return (
             <li key={c} className="flex h-11 items-center gap-2 rounded-xl border border-border pl-2 pr-1">
-              {own ? (
-                <Popover trigger={p => (
-                  <button {...p} onClick={p.toggle} aria-label={`Change the icon for ${c}`} className="grid size-8 place-items-center rounded-lg text-[18px] hover:bg-surface-2">
-                    {catEmoji(c, kind)}
-                  </button>
-                )}>
-                  {close => (
-                    <div className="grid w-64 grid-cols-8 gap-0.5 p-1">
-                      {EMOJIS.map(e => (
-                        <button key={e} onClick={() => { setCategoryEmoji(c, e); close(); }} className="grid size-7 place-items-center rounded-md text-[17px] hover:bg-surface-2">{e}</button>
-                      ))}
-                    </div>
-                  )}
-                </Popover>
-              ) : <span className="grid size-8 place-items-center text-[18px]" aria-hidden>{catEmoji(c, kind)}</span>}
-              <span className="min-w-0 flex-1 truncate text-[13.5px]">{c}</span>
+              <Popover trigger={p => (
+                <button {...p} onClick={p.toggle} aria-label={`Change the icon for ${c}`} className="grid size-8 place-items-center rounded-lg text-[18px] hover:bg-surface-2">
+                  {catEmoji(c, kind)}
+                </button>
+              )}>
+                {close => (
+                  <div className="grid max-h-64 w-64 grid-cols-8 gap-0.5 overflow-y-auto p-1">
+                    {EMOJIS.map(e => (
+                      <button key={e} onClick={() => { setCategoryEmoji(c, e); close(); }} className="grid size-7 place-items-center rounded-md text-[17px] hover:bg-surface-2">{e}</button>
+                    ))}
+                  </div>
+                )}
+              </Popover>
+              {editing === c
+                ? <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} maxLength={40} aria-label={`Rename ${c}`}
+                    onKeyDown={e => { if (e.key === "Enter") saveRename(); if (e.key === "Escape") setEditing(null); }}
+                    onBlur={saveRename} className="field h-8 min-w-0 flex-1 text-[13.5px]" />
+                : keep
+                  ? <span className="min-w-0 flex-1 truncate text-[13.5px]">{c}</span>
+                  : <button onClick={() => { setEditing(c); setDraft(c); }} aria-label={`Rename ${c}`}
+                      className="min-w-0 flex-1 truncate rounded-lg px-1 py-1 text-left text-[13.5px] hover:bg-surface-2">{c}</button>}
               {own && <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-medium text-accent-strong">yours</span>}
               {keep
                 ? <span className="px-2 text-[10.5px] text-faint">always kept</span>
@@ -191,7 +198,7 @@ function CategoriesCard() {
           <button {...p} onClick={p.toggle} type="button" aria-label="Pick an icon" className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-[20px]">{emoji}</button>
         )}>
           {close => (
-            <div className="grid w-64 grid-cols-8 gap-0.5 p-1">
+            <div className="grid max-h-64 w-64 grid-cols-8 gap-0.5 overflow-y-auto p-1">
               {EMOJIS.map(e => <button key={e} type="button" onClick={() => { setEmoji(e); close(); }} className="grid size-7 place-items-center rounded-md text-[17px] hover:bg-surface-2">{e}</button>)}
             </div>
           )}

@@ -205,10 +205,14 @@ export function setBudget(category: string, amount: number | null) {
 export function categoryList(kind: "expense" | "income"): string[] {
   const s = settings();
   const hidden = new Set(s.hiddenCategories);
-  const builtIn = (kind === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES).map(c => c.name).filter(c => !hidden.has(c));
+  const builtIn = builtInNames(kind).filter(c => !hidden.has(c));
   return [...builtIn, ...(kind === "expense" ? s.ownExpense : s.ownIncome)];
 }
-export const builtInNames = (kind: "expense" | "income") => (kind === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES).map(c => c.name);
+/** Built-in category names, with any you've renamed shown under their new name. */
+export const builtInNames = (kind: "expense" | "income") => {
+  const renames = settings().categoryRenames;
+  return (kind === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES).map(c => renames[c.name] ?? c.name);
+};
 
 export function addCategory(kind: "expense" | "income", name: string, emoji?: string) {
   const s = settings();
@@ -242,6 +246,38 @@ export function restoreCategory(name: string) {
 }
 export function setCategoryEmoji(name: string, emoji: string) {
   setSettings({ categoryEmoji: { ...settings().categoryEmoji, [name]: emoji } });
+}
+
+/** Rename a category, built-in or your own. Entries that already use it move to the new name. */
+export function renameCategory(kind: "expense" | "income", from: string, to: string) {
+  const s = settings();
+  const clean = to.trim();
+  if (!clean || clean === from) return;
+  if (KEEP_CATEGORIES.includes(from)) return;            // "Other" stays put: it's the fallback.
+  // Don't clash with a category that already exists (same name, any case).
+  if (categoryList(kind).some(c => c !== from && c.toLowerCase() === clean.toLowerCase())) return;
+
+  // Carry any icon you chose across to the new name.
+  let emoji = s.categoryEmoji;
+  if (s.categoryEmoji[from]) { emoji = { ...s.categoryEmoji }; emoji[clean] = emoji[from]; delete emoji[from]; }
+
+  const origin = (kind === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES).map(c => c.name).find(o => (s.categoryRenames[o] ?? o) === from);
+  if (origin) {
+    // A built-in: remember the new name (or drop the note if it's back to default).
+    const renames = { ...s.categoryRenames };
+    if (clean === origin) delete renames[origin]; else renames[origin] = clean;
+    setSettings({ categoryRenames: renames, categoryEmoji: emoji });
+  } else {
+    // One of your own: swap the name in your list.
+    const key = kind === "expense" ? "ownExpense" : "ownIncome";
+    setSettings({ [key]: s[key].map(c => (c === from ? clean : c)), categoryEmoji: emoji });
+  }
+
+  // Move every existing entry onto the new name.
+  for (const t of all("transactions")) if (t.category === from) put("transactions", t.id, { category: clean });
+  for (const b of all("budgets")) if (b.category === from) put("budgets", b.id, { category: clean });
+  for (const b of all("bills")) if (b.category === from) put("bills", b.id, { category: clean });
+  for (const l of all("loans")) if (l.category === from) put("loans", l.id, { category: clean });
 }
 
 /** Categories you use most, first — so the picker's top row is usually the right one. */

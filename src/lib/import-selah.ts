@@ -18,7 +18,7 @@ type Row = Record<string, unknown>;
 export interface SelahBackup {
   format?: string; app?: string; exported_at?: string;
   settings?: { base?: string; rates?: { rates?: Record<string, number>; manual?: Record<string, boolean>; updated?: string | null } | null;
-    categories?: { expense?: string[]; income?: string[]; hidden?: string[]; emoji?: Record<string, string> } | null;
+    categories?: { expense?: string[]; income?: string[]; hidden?: string[]; emoji?: Record<string, string>; renames?: Record<string, string> } | null;
     opening?: { amount?: number; currency?: string } | null };
   transactions?: Row[]; budgets?: Row[]; savings_places?: Row[]; savings_entries?: Row[]; loans?: Row[]; loan_payments?: Row[];
 }
@@ -189,6 +189,7 @@ export function importBackup(b: SelahBackup): ImportCounts {
       ownIncome: [...new Set([...cur.ownIncome, ...(s.categories?.income ?? [])])],
       hiddenCategories: [...new Set([...cur.hiddenCategories, ...(s.categories?.hidden ?? [])])],
       categoryEmoji: { ...cur.categoryEmoji, ...(s.categories?.emoji ?? {}) },
+      categoryRenames: { ...cur.categoryRenames, ...(s.categories?.renames ?? {}) },
     });
     counts.settings = true;
   }

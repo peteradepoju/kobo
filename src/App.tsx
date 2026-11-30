@@ -17,7 +17,7 @@ import { ImportPage } from "./pages/import";
 import { CapturePage } from "./pages/capture";
 import { useLocked } from "./lib/lock";
 import { setToaster } from "./lib/notify";
-import { setCustomEmoji } from "./lib/money";
+import { setCategoryRenames, setCustomEmoji } from "./lib/money";
 import { useSettings } from "./lib/store";
 import { openPalette, openTx } from "./lib/ui-state";
 
@@ -53,8 +53,9 @@ function Keys() {
 function Wiring() {
   const nav = useNavigate();
   const s = useSettings();
-  // Your own categories' emoji live in settings; money.ts needs them to draw a picker.
+  // Category icons and renames live in settings; money.ts needs them to draw a picker.
   setCustomEmoji(s.categoryEmoji);
+  setCategoryRenames(s.categoryRenames);
   useEffect(() => {
     setToaster((title, body, url) => toast(title, { sub: body, action: url ? { label: "Open", run: () => nav(url) } : undefined, ms: 8000 }));
     const onMsg = (e: MessageEvent) => {
