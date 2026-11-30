@@ -114,6 +114,7 @@ export function settings(): Settings {
     rates: { ...DEFAULT_SETTINGS.rates, ...(s?.rates ?? {}) },
     manualRates: { ...(s?.manualRates ?? {}) },
     categoryEmoji: { ...(s?.categoryEmoji ?? {}) },
+    categoryRenames: { ...(s?.categoryRenames ?? {}) },
   };
 }
 export function setSettings(p: Partial<Settings>) { put("settings", "main", p); }

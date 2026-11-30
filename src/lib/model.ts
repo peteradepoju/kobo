@@ -116,6 +116,8 @@ export interface Settings {
   ownIncome: string[];
   hiddenCategories: string[];
   categoryEmoji: Record<string, string>;
+  /** Built-in categories you've renamed: original name → your new name. */
+  categoryRenames: Record<string, string>;
   /** Your Gemini key, for reading receipts and loose sentences. Device and your Drive only. */
   geminiKey: string;
   geminiModel: string;
@@ -142,6 +144,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ownIncome: [],
   hiddenCategories: [],
   categoryEmoji: {},
+  categoryRenames: {},
   geminiKey: "",
   geminiModel: "gemini-flash-latest",
   pinHash: null,

@@ -121,14 +121,18 @@ export const METHODS = [
 export const METHOD_SHORT: Record<string, string> = { transfer: "Transfer", cash: "Cash", pos: "POS", card: "Card", ussd: "USSD", wallet: "Wallet" };
 export const methodLabel = (m: string | null) => METHODS.find(([k]) => k === m)?.[1].split(" (")[0] ?? "";
 
-/** Emoji for your own categories, kept in step with settings by the app shell. */
+/** Your chosen emoji (own and built-in categories), kept in step with settings by the app shell. */
 let customEmoji: Record<string, string> = {};
 export const setCustomEmoji = (m: Record<string, string> | undefined) => { customEmoji = m ?? {}; };
+/** Built-in categories you've renamed: original name → your new name. */
+let customNames: Record<string, string> = {};
+export const setCategoryRenames = (m: Record<string, string> | undefined) => { customNames = m ?? {}; };
 
 export function categoryMeta(name: string, kind: "expense" | "income"): Category {
   const list = kind === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
-  const found = list.find(c => c.name === name);
-  if (found) return found;
+  // A built-in keeps its colour even when you rename it or change its icon.
+  const found = list.find(c => (customNames[c.name] ?? c.name) === name);
+  if (found) return { name, emoji: customEmoji[name] ?? found.emoji, color: found.color };
   // Your own categories get the emoji you picked and a stable colour from the name.
   let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
   return { name, emoji: customEmoji[name] ?? "•", color: `hsl(${h} 55% 45%)` };

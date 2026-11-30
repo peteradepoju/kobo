@@ -23,7 +23,7 @@ export function buildBackup() {
     settings: {
       base: s.base,
       rates: { rates: s.rates, manual: s.manualRates, updated: s.ratesUpdated },
-      categories: { expense: s.ownExpense, income: s.ownIncome, hidden: s.hiddenCategories, emoji: s.categoryEmoji },
+      categories: { expense: s.ownExpense, income: s.ownIncome, hidden: s.hiddenCategories, emoji: s.categoryEmoji, renames: s.categoryRenames },
       opening: s.opening ? { amount: s.opening, currency: s.base } : null,
     },
     // Written with Selah's column names, so either app can read either file.
