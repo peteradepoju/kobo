@@ -4,6 +4,7 @@ import "./index.css";
 import App from "./App";
 import { flush, loadStore } from "./lib/store";
 import { startSync } from "./lib/sync";
+import { startLifeOs } from "./lib/lifeos";
 import { startLock } from "./lib/lock";
 import { startReminders } from "./lib/notify";
 import { refreshRatesIfStale } from "./lib/rates";
@@ -25,6 +26,7 @@ createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictM
 void loadStore().then(() => {
   startLock();
   startSync();
+  startLifeOs();
   startReminders();
   void refreshRatesIfStale();
 });

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
   AlertTriangle, Bell, Check, Cloud, Download, ExternalLink, Fingerprint, Loader2, Lock, Plus,
-  RefreshCw, RotateCcw, Sparkles, Trash2, Upload, X,
+  RefreshCw, RotateCcw, Share2, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
 import { Page } from "../components/shell";
 import { Button, Modal, Note, Panel, Popover, Toggle, cx, toast, useConfirm } from "../components/ui";
@@ -12,6 +12,7 @@ import { aiMessage, AI_STUDIO_URL, checkKey, KEY_PROBLEM, MODELS } from "../lib/
 import { clientId, connect, setClientId, signOut, useGoogle } from "../lib/google";
 import { folderUrl } from "../lib/drive";
 import { idb } from "../lib/idb";
+import { talkToLifeOs } from "../lib/lifeos";
 import { downloadBackup } from "../lib/io";
 import { biometricAvailable, biometricOn, clearPin, disableBiometric, enableBiometric, hasPin, setPin } from "../lib/lock";
 import { askPermission, canNotify } from "../lib/notify";
@@ -35,6 +36,7 @@ export function SettingsPage() {
         <LockCard />
         <RemindersCard />
         <AiCard />
+        <LifeOsCard />
         <DataCard />
         <AboutCard />
       </div>
@@ -591,6 +593,43 @@ function AiCard() {
           </select>
         </label>
       )}
+    </Panel>
+  );
+}
+
+function LifeOsCard() {
+  const s = useSettings();
+  const [key, setKey] = useState(s.lifeosToken ?? "");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setKey(s.lifeosToken ?? ""); }, [s.lifeosToken]);
+
+  const save = async () => {
+    setBusy(true);
+    setSettings({ lifeosToken: key.trim() });
+    if (key.trim()) {
+      const out = await talkToLifeOs().catch(() => null);
+      toast(out?.said ? "Life OS has heard from Kobo" : "Saved, but Life OS did not answer");
+    } else {
+      toast("Life OS disconnected");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Panel title="Life OS (optional)">
+      <p className="mb-3 text-[12.5px] text-muted">
+        Life OS keeps the rest of your life \u2014 deadlines, applications, mail. With a token from
+        its <b>Your apps</b> page, Kobo tells it what is owed and when, and picks up anything you
+        asked it for there: marking a bill paid, adding an entry from a receipt. Kobo does the work
+        itself, with its own rules, and never changes a recorded amount from outside.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={key} onChange={e => setKey(e.target.value)} type="password" aria-label="Life OS token"
+          placeholder="Paste the token" className="field h-10 min-w-0 flex-1 font-mono text-[12px]" />
+        <Button size="sm" variant="primary" onClick={() => void save()} disabled={busy}>
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />} Save
+        </Button>
+      </div>
     </Panel>
   );
 }

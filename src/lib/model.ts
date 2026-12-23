@@ -129,6 +129,8 @@ export interface Settings {
   feedOn: boolean;
   /** Local reminders for bills and repayments while Kobo is installed. */
   notifyOn: boolean;
+  /** Life OS: the token that lets Kobo report what is owed, and pick up what it is asked (lib/lifeos.ts). */
+  lifeosToken: string;
   deleted?: boolean;
 }
 
@@ -152,6 +154,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lockAfterMinutes: 5,
   feedOn: false,
   notifyOn: true,
+  lifeosToken: "",
 };
 
 export interface Collections {
