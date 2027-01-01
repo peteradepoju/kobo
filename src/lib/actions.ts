@@ -9,6 +9,7 @@ import { loanState } from "./loan-math";
 import { paidOn } from "./compute";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, KEEP_CATEGORIES } from "./money";
 import { type Bill, type Entry, type Loan, type LoanPayment, type Place, type Rule, type Transaction, newId } from "./model";
+import type { Split } from "./split";
 
 // ── Transactions ───────────────────────────────────────────────────────────
 
@@ -227,6 +228,43 @@ export function editRule(id: string, patch: Partial<Rule>) {
   put("rules", id, patch);
 }
 export const deleteRule = (id: string) => remove("rules", id);
+
+/**
+ * Record an unplanned sum and every share it owes, in one go: the money coming in, each share
+ * going out, and what is set aside. Done as separate entries rather than one net figure, so the
+ * tithe shows up under giving and the saved part shows up in the fund — the same as if each had
+ * been entered by hand, because later on nothing should look like a special case.
+ */
+export function recordExtra(split: Split, opts: { placeId?: string | null; day?: string; note?: string | null } = {}) {
+  const day = opts.day ?? todayFn();
+  const label = opts.note?.trim() || null;
+  const from = label ? `From ${label}` : "From extra income";
+
+  const income = addTransaction({
+    kind: "income",
+    amount: split.amount,
+    category: split.kind === "gift" ? "Gifts" : split.kind === "refund" ? "Refunds" : "Side hustle / freelance",
+    note: label,
+    day,
+  });
+
+  const made: string[] = [income.id];
+  for (const line of split.lines) {
+    if (line.kind === "savings") {
+      if (!opts.placeId) continue;   // nowhere to put it: left for the caller to report
+      addEntry({ placeId: opts.placeId, kind: "deposit", amount: line.amount, note: `${line.name} · ${from}`, day });
+    } else {
+      made.push(addTransaction({
+        kind: "expense", amount: line.amount, category: line.category || "Other",
+        note: `${line.name} · ${from}`, day,
+      }).id);
+    }
+  }
+  if (split.tax > 0 && opts.placeId) {
+    addEntry({ placeId: opts.placeId, kind: "deposit", amount: split.tax, note: `Tax set aside · ${from}`, day });
+  }
+  return { income, made };
+}
 
 // ── Categories ─────────────────────────────────────────────────────────────
 

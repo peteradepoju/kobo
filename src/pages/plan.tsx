@@ -226,6 +226,14 @@ export function PlanPage() {
         </p>
       </Panel>
 
+      <div className="mt-5 rounded-2xl border border-border bg-surface-2/50 px-4 py-3.5">
+        <p className="text-[13px]">
+          <b>Something extra came in?</b>{" "}
+          <Link to="/split" className="text-accent underline">Split it</Link> — a gift or side work answers to
+          these same shares, and the awkward part is deciding after it has already been spent.
+        </p>
+      </div>
+
       <RuleModal editing={editing} onClose={() => setEditing(null)} confirm={confirm} income={income} base={s.base} />
     </Page>
   );

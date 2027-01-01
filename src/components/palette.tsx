@@ -15,6 +15,7 @@ const PLACES = [
   { label: "Savings", to: "/savings" },
   { label: "Budgets", to: "/budgets" },
   { label: "The plan", to: "/plan" },
+  { label: "Something extra came in (split it)", to: "/split" },
   { label: "Months ahead (forecast)", to: "/forecast" },
   { label: "Reports", to: "/reports" },
   { label: "Import", to: "/import" },

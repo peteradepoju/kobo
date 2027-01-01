@@ -147,6 +147,10 @@ export interface Settings {
   incomeCurrency: string;
   /** The day of the month it lands, 1-31, or 0 when you'd rather not say. */
   payday: number;
+  /** Share of earned extra income to hold back for tax, 0–1. */
+  taxShare: number;
+  /** A gift at or under this is simply yours — no split. 0 turns that off. */
+  smallGift: number;
   /** Your own categories, and the built-in ones you've hidden. */
   ownExpense: string[];
   ownIncome: string[];
@@ -181,6 +185,8 @@ export const DEFAULT_SETTINGS: Settings = {
   income: 0,
   incomeCurrency: "NGN",
   payday: 0,
+  taxShare: 0,
+  smallGift: 0,
   ownExpense: [],
   ownIncome: [],
   hiddenCategories: [],

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
   AlertTriangle, Bell, Check, Cloud, Download, ExternalLink, Fingerprint, Loader2, Lock, Plus,
-  RefreshCw, RotateCcw, Share2, Sparkles, Trash2, Upload, X,
+  Percent, RefreshCw, RotateCcw, Share2, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
 import { Page } from "../components/shell";
 import { Button, Modal, Note, Panel, Popover, Toggle, cx, toast, useConfirm } from "../components/ui";
@@ -31,6 +31,7 @@ export function SettingsPage() {
       <div className="space-y-5">
         <MoneyCard />
         <IncomeCard />
+        <ExtraCard />
         <RatesCard />
         <CategoriesCard />
         <GoogleCard />
@@ -47,6 +48,53 @@ export function SettingsPage() {
 }
 
 /** What comes in each month: the one figure the forecast cannot work without. */
+/** What happens when money arrives that the plan never expected. */
+function ExtraCard() {
+  const s = useSettings();
+  const [small, setSmall] = useState(s.smallGift ? String(s.smallGift) : "");
+  return (
+    <Panel title="When something extra comes in">
+      <p className="mb-3 text-[12px] text-muted">
+        A gift, side work, a bonus. Your <Link to="/plan" className="text-accent underline">plan's</Link> shares
+        apply to it just as they do to a salary — <Link to="/split" className="text-accent underline">split it here</Link> when
+        it lands.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-[12px] font-medium text-muted">
+          Hold back for tax
+          <span className="relative mt-1 flex items-center">
+            <input
+              defaultValue={s.taxShare ? String(Math.round(s.taxShare * 1000) / 10) : ""}
+              inputMode="decimal" placeholder="0" aria-label="Share of earned extra income to hold back for tax"
+              onBlur={e => {
+                const v = Number(e.target.value.trim());
+                setSettings({ taxShare: Number.isFinite(v) && v > 0 ? Math.min(1, v / 100) : 0 });
+              }}
+              className="field h-11 pr-7 tabular"
+            />
+            <Percent size={13} className="absolute right-2.5 text-faint" />
+          </span>
+          <span className="mt-1 block text-[11px] font-normal text-faint">
+            Only on money you earned. A gift isn't taxed, and neither is your own money coming back.
+          </span>
+        </label>
+        <label className="text-[12px] font-medium text-muted">
+          Small gifts, left alone
+          <input
+            value={small} onChange={e => setSmall(e.target.value)}
+            onBlur={() => setSettings({ smallGift: parseAmount(small) ?? 0 })}
+            inputMode="decimal" placeholder="none" aria-label="Small gift limit"
+            className="field mt-1 h-11 tabular"
+          />
+          <span className="mt-1 block text-[11px] font-normal text-faint">
+            A gift at or under this is simply yours. Set it to nothing to split everything.
+          </span>
+        </label>
+      </div>
+    </Panel>
+  );
+}
+
 function IncomeCard() {
   const s = useSettings();
   const [raw, setRaw] = useState(s.income ? String(s.income) : "");
