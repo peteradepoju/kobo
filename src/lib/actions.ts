@@ -8,7 +8,7 @@ import { dueAt, isPaid } from "./bill-math";
 import { loanState } from "./loan-math";
 import { paidOn } from "./compute";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, KEEP_CATEGORIES } from "./money";
-import { type Bill, type Entry, type Loan, type LoanPayment, type Place, type Transaction, newId } from "./model";
+import { type Bill, type Entry, type Loan, type LoanPayment, type Place, type Rule, type Transaction, newId } from "./model";
 
 // ── Transactions ───────────────────────────────────────────────────────────
 
@@ -198,6 +198,35 @@ export function setBudget(category: string, amount: number | null) {
   if (existing) put("budgets", existing.id, { amount });
   else put("budgets", newId(), { category, amount });
 }
+
+/** The most this category may be, as a share of income. Null takes the ceiling off. */
+export function setCeiling(category: string, ceiling: number | null) {
+  const existing = all("budgets").find(b => b.category === category);
+  if (existing) put("budgets", existing.id, { ceiling });
+  // A ceiling with no amount behind it is still a decision worth keeping.
+  else if (ceiling != null) put("budgets", newId(), { category, amount: 0, ceiling });
+}
+
+// ── Rules: the shares of income promised before anything else ──────────────
+
+export function addRule(r: Partial<Rule> & Pick<Rule, "name" | "percent">): Rule {
+  const row: Rule = {
+    id: r.id ?? newId(),
+    name: r.name.trim(),
+    percent: Math.max(0, Math.min(1, r.percent)),
+    kind: r.kind ?? "spend",
+    category: r.category ?? null,
+    note: r.note?.trim() || null,
+  };
+  const { id, ...rest } = row;
+  put("rules", id, rest);
+  return row;
+}
+export function editRule(id: string, patch: Partial<Rule>) {
+  if (patch.percent != null) patch = { ...patch, percent: Math.max(0, Math.min(1, patch.percent)) };
+  put("rules", id, patch);
+}
+export const deleteRule = (id: string) => remove("rules", id);
 
 // ── Categories ─────────────────────────────────────────────────────────────
 

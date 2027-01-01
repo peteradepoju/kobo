@@ -24,8 +24,35 @@ export interface Transaction {
   deleted?: boolean;
 }
 
-/** A monthly spending limit for one category. Repeats every month. */
-export interface Budget { id: string; category: string; amount: number; deleted?: boolean }
+/**
+ * A monthly spending limit for one category. Repeats every month.
+ *
+ * `ceiling` is a different thing from `amount`, and the difference matters: the amount is what
+ * you plan to spend, the ceiling is the most you are willing to let this category be as a share
+ * of what you earn (0–1). A ceiling moves with your income; an amount doesn't. Keeping both
+ * lets the plan say "this is within what you allowed" rather than only "this is the figure".
+ */
+export interface Budget { id: string; category: string; amount: number; ceiling?: number | null; deleted?: boolean }
+
+/**
+ * A standing share of income promised before anything else: a tithe, what goes to savings, a
+ * buffer for the things nobody plans for. Kept as a percentage rather than an amount so that a
+ * rise, or a move in the exchange rate, carries it along without being retyped.
+ */
+export interface Rule {
+  id: string;
+  name: string;
+  /** Share of monthly income, 0–1. */
+  percent: number;
+  /**
+   * Where it lands. "spend" means it is money going out under `category`, and any budget for
+   * that category is taken as covering it. "savings" means it is set aside, not spent.
+   */
+  kind: "spend" | "savings";
+  category: string | null;
+  note: string | null;
+  deleted?: boolean;
+}
 
 /** Where savings are kept: a bank account, PiggyVest, ajo, dollars, cash at home. */
 export interface Place {
@@ -172,6 +199,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export interface Collections {
   transactions: Transaction;
   budgets: Budget;
+  rules: Rule;
   places: Place;
   entries: Entry;
   loans: Loan;
@@ -181,7 +209,7 @@ export interface Collections {
   settings: Settings;
 }
 export type CollName = keyof Collections;
-export const COLLECTIONS: CollName[] = ["transactions", "budgets", "places", "entries", "loans", "payments", "bills", "files", "settings"];
+export const COLLECTIONS: CollName[] = ["transactions", "budgets", "rules", "places", "entries", "loans", "payments", "bills", "files", "settings"];
 
 /** A short, sortable id. Random enough for one person's devices. */
 export function newId(): string {

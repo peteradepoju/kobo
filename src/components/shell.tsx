@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import {
   AlertCircle, ArrowDownCircle, ArrowUpCircle, CalendarClock, Cloud, CloudOff, HandCoins, LayoutGrid, Lock, Menu,
-  PiggyBank, Plus, Receipt, RefreshCw, Repeat, Search, Settings, Wallet,
+  PiggyBank, Plus, Receipt, RefreshCw, Repeat, Scale, Search, Settings, Wallet,
 } from "lucide-react";
 import { Modal, cx, IconBtn } from "./ui";
 import { connect, useGoogle } from "../lib/google";
@@ -22,6 +22,7 @@ const NAV = [
   { to: "/loans", label: "Loans & owing", icon: HandCoins },
   { to: "/savings", label: "Savings", icon: PiggyBank },
   { to: "/budgets", label: "Budgets", icon: Wallet },
+  { to: "/plan", label: "Plan", icon: Scale },
   { to: "/forecast", label: "Months ahead", icon: CalendarClock },
   { to: "/reports", label: "Reports", icon: ArrowUpCircle },
 ];

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router";
 import { Page } from "../components/shell";
 import { MonthNav, Note, Panel, Tile, cx } from "../components/ui";
 import { categoryList, setBudget } from "../lib/actions";
@@ -38,7 +39,10 @@ export function BudgetsPage() {
       )}
 
       <Panel title={`Limit a month, in ${s.base}`}>
-        <p className="mb-3 text-[12px] text-muted">Leave a category empty for no limit. Amounts can be typed as 50k or 1.2m.</p>
+        <p className="mb-3 text-[12px] text-muted">
+          Leave a category empty for no limit. Amounts can be typed as 50k or 1.2m.
+          To see these against what you earn — and whether they add up — open <Link to="/plan" className="text-accent underline">the plan</Link>.
+        </p>
         <ul className="divide-y divide-border">
           {rows.map(c => {
             const b = budgets.find(x => x.category === c);
