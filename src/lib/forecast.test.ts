@@ -207,3 +207,52 @@ describe("what it totals up", () => {
     expect(run().totalDue).toBe(0);
   });
 });
+
+describe("following the plan instead of the habit", () => {
+  const history = [tx({ amount: 400_000, day: "2026-12-10" }), tx({ amount: 400_000, day: "2026-11-10" })];
+
+  it("uses what is planned, not what was spent, when a plan is given", () => {
+    const f = run({ transactions: history, plan: { everyday: 250_000, savings: 0 } });
+    expect(f.basis).toBe("plan");
+    expect(f.months[0].everyday).toBe(250_000);
+    expect(f.months[0].closing).toBe(500_000 + 600_000 - 250_000);
+  });
+
+  it("falls back to the habit when there is no plan", () => {
+    const f = run({ transactions: history });
+    expect(f.basis).toBe("history");
+    expect(f.months[0].everyday).toBe(400_000);
+  });
+
+  it("keeps what is set aside out of everyday, and still takes it off the cash", () => {
+    const f = run({ plan: { everyday: 100_000, savings: 180_000 } });
+    const m = f.months[0];
+    expect(m.everyday).toBe(100_000);
+    expect(m.savings).toBe(180_000);
+    expect(m.out).toBe(280_000);
+    expect(m.closing).toBe(500_000 + 600_000 - 280_000);
+  });
+
+  it("does not count a bill twice: the plan hands over only what is uncommitted", () => {
+    // A ₦25,000 monthly bill is projected on its own date; the plan's everyday excludes it.
+    const f = run({
+      bills: [bill({ id: "net", name: "Internet", amount: 25_000, every: "month", start: "2027-01-03" })],
+      plan: { everyday: 70_000, savings: 0 },
+    });
+    const m = f.months[0];
+    expect(m.bills).toBe(25_000);
+    expect(m.everyday).toBe(70_000);
+    expect(m.out).toBe(95_000);
+  });
+
+  it("counts the months ahead as tighter once savings is taken seriously", () => {
+    const without = run({ plan: { everyday: 300_000, savings: 0 } });
+    const with_ = run({ plan: { everyday: 300_000, savings: 200_000 } });
+    expect(with_.months[0].closing).toBe(without.months[0].closing - 200_000);
+  });
+
+  it("reports no history months when the plan is doing the work", () => {
+    const f = run({ plan: { everyday: 10_000, savings: 0 } });
+    expect(f.basedOnMonths).toBe(0);
+  });
+});

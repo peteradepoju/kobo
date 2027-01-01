@@ -21,7 +21,7 @@ describe("what the bills already commit", () => {
       bill({ id: "a", name: "Internet", amount: 25_000, category: "Data & airtime" }),
       bill({ id: "b", name: "Airtime", amount: 5_000, category: "Data & airtime" }),
       bill({ id: "c", name: "Service", amount: 60_000, category: "Transport", every: "quarter" }),
-    ], "NGN", {});
+    ], [], [], "NGN", {});
     expect(m.get("Data & airtime")).toBe(30_000);
     expect(m.get("Transport")).toBe(20_000);   // a quarterly bill is a third of it each month
   });
@@ -29,7 +29,7 @@ describe("what the bills already commit", () => {
     const m = committedByCategory([
       bill({ id: "a", name: "Old", amount: 90_000, category: "Leisure", archived: true }),
       bill({ id: "b", name: "Tools", amount: 20, currency: "USD", category: "Business & work" }),
-    ], "NGN", { USD: 1500 });
+    ], [], [], "NGN", { USD: 1500 });
     expect(m.has("Leisure")).toBe(false);
     expect(m.get("Business & work")).toBe(30_000);
   });
@@ -179,5 +179,76 @@ describe("the way out of an unbalanced plan", () => {
   });
   it("offers nothing when there is no savings rule to move", () => {
     expect(plan({ budgets: [budget("Food & groceries", 100_000)] }).balancingSavings).toBe(null);
+  });
+});
+
+describe("what loans commit, so a plan can't promise the same money twice", () => {
+  const borrowed = (over: Partial<import("./model").Loan> = {}): import("./model").Loan => ({
+    id: "l1", kind: "loan", direction: "borrowed", counterparty: "Lender", principal: 300_000,
+    currency: "NGN", interestType: "none", interestValue: 0, startDate: "2026-12-01",
+    frequency: "monthly", installments: 3, firstDue: "2027-01-01", category: null, note: null,
+    remind: false, closed: false, ...over,
+  });
+  const TODAY = "2027-01-15";
+
+  it("spreads what is left of a loan across the months it runs", () => {
+    const m = committedByCategory([], [borrowed()], [], "NGN", {}, TODAY);
+    // ₦300,000 over instalments due Jan, Feb and Mar: three months counting this one.
+    expect(m.get("Loan repayment")).toBe(100_000);
+  });
+  it("puts it where the repayment will actually be recorded", () => {
+    const owed = borrowed({ kind: "owe", category: "Clothing & personal care", principal: 90_000, frequency: "once", installments: 1, firstDue: "2027-03-01" });
+    const m = committedByCategory([], [owed], [], "NGN", {}, TODAY);
+    expect(m.get("Clothing & personal care")).toBe(30_000);
+    expect(m.has("Loan repayment")).toBe(false);
+  });
+  it("counts nothing for a loan that is closed, settled, or someone else's to repay", () => {
+    const lent = borrowed({ id: "l2", direction: "lent" });
+    const shut = borrowed({ id: "l3", closed: true });
+    expect(committedByCategory([], [lent, shut], [], "NGN", {}, TODAY).size).toBe(0);
+  });
+  it("shrinks as the loan is paid down, over the months that are left", () => {
+    // ₦200,000 paid clears January and February, leaving March's ₦100,000 — which is a
+    // commitment of about ₦33,000 a month between now and then, not ₦100,000 a month.
+    const paid = [{ id: "p", loanId: "l1", amount: 200_000, day: "2027-01-05", note: null, txId: null }];
+    expect(committedByCategory([], [borrowed()], paid, "NGN", {}, TODAY).get("Loan repayment")).toBeCloseTo(33_333, 0);
+  });
+});
+
+describe("the everyday figure the forecast borrows", () => {
+  it("is what a category plans beyond what its bills already commit", () => {
+    const p = plan({
+      budgets: [budget("Data & airtime", 95_000)],
+      bills: [bill({ id: "a", name: "Internet", amount: 40_000, category: "Data & airtime" })],
+    });
+    // The 40,000 of bills is projected on its own due date, so only the rest is everyday.
+    expect(p.everyday).toBe(55_000);
+  });
+  it("never lets an over-committed category become credit to spend elsewhere", () => {
+    const p = plan({
+      budgets: [budget("Data & airtime", 10_000), budget("Food & groceries", 100_000)],
+      bills: [bill({ id: "a", name: "Internet", amount: 40_000, category: "Data & airtime" })],
+    });
+    // Data is 30,000 over its plan; Food's 100,000 stands rather than being reduced by it.
+    expect(p.everyday).toBe(100_000);
+  });
+  it("leaves savings out, because the forecast counts that separately", () => {
+    const p = plan({
+      rules: [rule({ id: "s", name: "Savings", percent: 0.3, kind: "savings" })],
+      budgets: [budget("Food & groceries", 100_000)],
+    });
+    expect(p.everyday).toBe(100_000);
+    expect(p.savings).toBe(150_000);
+  });
+  it("includes a spending rule that no category covers", () => {
+    const p = plan({ rules: [rule({ id: "b", name: "Buffer", percent: 0.05 })] });
+    expect(p.everyday).toBe(25_000);
+  });
+  it("doesn't add a rule its own category already plans for", () => {
+    const p = plan({
+      rules: [rule({ id: "t", name: "Tithe", percent: 0.1, category: "Tithe & offerings" })],
+      budgets: [budget("Tithe & offerings", 50_000)],
+    });
+    expect(p.everyday).toBe(50_000);
   });
 });

@@ -34,8 +34,10 @@ export interface ForecastMonth {
   income: number;
   bills: number;
   repayments: number;
-  /** Everyday spending that isn't a bill or a repayment, from your own recent months. */
+  /** Everyday spending that isn't a bill or a repayment. */
   everyday: number;
+  /** Money the plan sets aside each month. Nothing when there is no plan to say so. */
+  savings: number;
   out: number;
   closing: number;
   /** The individual bills and repayments behind `bills` and `repayments`. */
@@ -56,7 +58,9 @@ export interface Forecast {
   shortfall: ForecastMonth | null;
   /** Bills and repayments falling in the whole window — what has to be found, whatever else happens. */
   totalDue: number;
-  /** What the everyday figure was based on: how many months of your own spending. */
+  /** Where the everyday figure came from. */
+  basis: "plan" | "history";
+  /** With "history": how many finished months it averaged. */
   basedOnMonths: number;
   /** True when no income is set, so the projection can only fall. */
   noIncome: boolean;
@@ -95,12 +99,20 @@ export interface ForecastInput {
   loans: Loan[];
   payments: LoanPayment[];
   transactions: Transaction[];
+  /**
+   * What the plan expects to spend and set aside each month. Given this, the forecast follows
+   * intent rather than habit — but only the part of the plan nothing has committed yet, since
+   * bills and repayments are already placed here by their own due dates.
+   */
+  plan?: { everyday: number; savings: number } | null;
 }
 
-export function forecast({ months = 12, today = todayFn(), available, settings, bills, loans, payments, transactions }: ForecastInput): Forecast {
+export function forecast({ months = 12, today = todayFn(), available, settings, bills, loans, payments, transactions, plan = null }: ForecastInput): Forecast {
   const { base, rates } = settings;
   const income = convert(n(settings.income), settings.incomeCurrency || base, base, rates) ?? 0;
-  const everyday = everydayAverage(transactions, base, rates, today);
+  const history = everydayAverage(transactions, base, rates, today);
+  const everydaySpend = plan ? plan.everyday : history.amount;
+  const savingsSpend = plan ? plan.savings : 0;
   const thisMonth = monthOf(today);
 
   // Everything still owed, by the month it falls in. Anything already overdue is treated as
@@ -146,9 +158,9 @@ export function forecast({ months = 12, today = todayFn(), available, settings, 
     const due = (perMonth.get(month) ?? []).sort((a, b) => a.due.localeCompare(b.due));
     const billsTotal = due.filter(d => d.kind === "bill").reduce((a, d) => a + d.amount, 0);
     const loansTotal = due.filter(d => d.kind === "loan").reduce((a, d) => a + d.amount, 0);
-    const spend = billsTotal + loansTotal + everyday.amount;
+    const spend = billsTotal + loansTotal + everydaySpend + savingsSpend;
     const closing = opening + income - spend;
-    out.push({ month, opening, income, bills: billsTotal, repayments: loansTotal, everyday: everyday.amount, out: spend, closing, due });
+    out.push({ month, opening, income, bills: billsTotal, repayments: loansTotal, everyday: everydaySpend, savings: savingsSpend, out: spend, closing, due });
     opening = closing;
   }
 
@@ -161,7 +173,8 @@ export function forecast({ months = 12, today = todayFn(), available, settings, 
     lowest,
     totalDue: out.reduce((a, m) => a + m.bills + m.repayments, 0),
     shortfall: out.find(m => m.closing < 0) ?? null,
-    basedOnMonths: everyday.months,
+    basis: plan ? "plan" : "history",
+    basedOnMonths: history.months,
     noIncome: income <= 0,
   };
 }

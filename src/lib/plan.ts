@@ -10,8 +10,11 @@
 // share of income, so the ceiling moves even though the amount doesn't.
 
 import { monthlyCost } from "./bill-math";
+import { paidOn } from "./compute";
+import { today as todayFn } from "./dates";
+import { loanState } from "./loan-math";
 import { convert, type Rates } from "./money";
-import type { Bill, Budget, Rule } from "./model";
+import type { Bill, Budget, Loan, LoanPayment, Rule } from "./model";
 
 export interface PlanLine {
   key: string;
@@ -39,6 +42,11 @@ export interface Plan {
   savings: number;
   /** Everything promised: rules plus category plans, with no double counting. */
   planned: number;
+  /**
+   * Planned spending that nothing has committed yet — the part a forecast should subtract, since
+   * bills and repayments are already counted there by their own due dates. Savings is not in it.
+   */
+  everyday: number;
   leftToAssign: number;
   shareUsed: number;
   verdict: Verdict;
@@ -60,24 +68,57 @@ export interface PlanInput {
   rules: Rule[];
   budgets: Budget[];
   bills: Bill[];
+  loans?: Loan[];
+  payments?: LoanPayment[];
   base: string;
   rates: Rates;
+  today?: string;
 }
 
-/** What each category has already committed through its bills, per month. */
-export function committedByCategory(bills: Bill[], base: string, rates: Rates): Map<string, number> {
+/**
+ * The category a loan's repayments land in. It has to agree with what actually happens when a
+ * repayment is recorded (actions.payLoan), or the plan would be reconciling against a category
+ * the entries never use.
+ */
+export const loanCategory = (l: Loan) =>
+  l.kind === "owe" ? (l.category || "Other") : "Loan repayment";
+
+/** What a loan costs a month on average over what is left of it. */
+export function loanMonthlyCost(loan: Loan, payments: LoanPayment[], today = todayFn()): number {
+  if (loan.closed || loan.direction !== "borrowed") return 0;
+  const state = loanState(loan, paidOn(payments, loan.id), today);
+  if (state.done) return 0;
+  const left = state.schedule.filter(r => r.status !== "paid");
+  if (!left.length) return 0;
+  const owed = left.reduce((a, r) => a + (r.amount - r.paid), 0);
+  // How many months the rest of it is spread over, counting this one.
+  const last = left[left.length - 1].due;
+  const months = last
+    ? Math.max(1, (Number(last.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(last.slice(5, 7)) - Number(today.slice(5, 7)) + 1)
+    : 1;
+  return owed / months;
+}
+
+/**
+ * What each category has already committed, per month: bills, and the repayments still owed.
+ * Both matter, because a plan that budgets for something already committed elsewhere is a plan
+ * that counts it twice.
+ */
+export function committedByCategory(bills: Bill[], loans: Loan[], payments: LoanPayment[], base: string, rates: Rates, today = todayFn()): Map<string, number> {
   const m = new Map<string, number>();
+  const add = (cat: string, v: number) => { if (v) m.set(cat, (m.get(cat) ?? 0) + v); };
   for (const b of bills) {
     if (b.archived) continue;
-    const monthly = convert(monthlyCost(b), b.currency, base, rates) ?? 0;
-    if (!monthly) continue;
-    m.set(b.category, (m.get(b.category) ?? 0) + monthly);
+    add(b.category, convert(monthlyCost(b), b.currency, base, rates) ?? 0);
+  }
+  for (const l of loans) {
+    add(loanCategory(l), convert(loanMonthlyCost(l, payments, today), l.currency, base, rates) ?? 0);
   }
   return m;
 }
 
-export function buildPlan({ income, rules, budgets, bills, base, rates }: PlanInput): Plan {
-  const committed = committedByCategory(bills, base, rates);
+export function buildPlan({ income, rules, budgets, bills, loans = [], payments = [], base, rates, today = todayFn() }: PlanInput): Plan {
+  const committed = committedByCategory(bills, loans, payments, base, rates, today);
   const share = (v: number) => (income > 0 ? v / income : 0);
 
   const ruleLines = rules.map(r => {
@@ -138,6 +179,16 @@ export function buildPlan({ income, rules, budgets, bills, base, rates }: PlanIn
   }
 
   const planned = round(categoryTotal + ruleExtra);
+  // Whatever a category plans beyond what its bills and repayments already commit. Floored at
+  // zero per category: a category committed past its plan is a problem to show, not a credit to
+  // spend elsewhere.
+  const everyday = round(
+    categories.reduce((a, c) => a + Math.max(0, c.planned - c.committed), 0)
+    + ruleLines.filter(r => r.kind === "spend").reduce((a, r) => {
+      const cat = categories.find(c => c.key === rules.find(x => x.id === r.key)?.category);
+      return a + (cat ? Math.max(0, r.planned - cat.planned) : r.planned);
+    }, 0),
+  );
   const savings = round(ruleLines.filter(r => r.kind === "savings").reduce((a, r) => a + r.planned, 0));
   const leftToAssign = round(income - planned);
 
@@ -158,6 +209,7 @@ export function buildPlan({ income, rules, budgets, bills, base, rates }: PlanIn
     categories,
     savings,
     planned,
+    everyday,
     leftToAssign,
     shareUsed: share(planned),
     verdict,

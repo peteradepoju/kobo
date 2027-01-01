@@ -7,7 +7,8 @@ import { Button, Note, Panel, Segmented, Tile, cx, useIsMobile } from "../compon
 import { balance } from "../lib/compute";
 import { monthLabel, plainDay, today as todayFn } from "../lib/dates";
 import { forecast, type ForecastMonth } from "../lib/forecast";
-import { money as fmtMoney } from "../lib/money";
+import { buildPlan } from "../lib/plan";
+import { convert, money as fmtMoney } from "../lib/money";
 import { useColl, useSettings } from "../lib/store";
 
 /**
@@ -23,9 +24,12 @@ export function ForecastPage() {
   const places = useColl("places");
   const entries = useColl("entries");
   const bills = useColl("bills");
+  const budgets = useColl("budgets");
+  const rules = useColl("rules");
   const loans = useColl("loans");
   const payments = useColl("payments");
   const [span, setSpan] = useState<"6" | "12">(mobile ? "6" : "12");
+  const [basis, setBasis] = useState<"plan" | "history">("plan");
   const [open, setOpen] = useState<string | null>(null);
   const today = todayFn();
   const money = (v: number, opts?: { compact?: boolean }) => fmtMoney(v, s.base, opts);
@@ -33,11 +37,21 @@ export function ForecastPage() {
   const available = useMemo(() => balance(tx, places, entries, s.base, s.rates, s.opening).available,
     [tx, places, entries, s.base, s.rates, s.opening]);
 
+  const income = useMemo(
+    () => convert(Number(s.income) || 0, s.incomeCurrency || s.base, s.base, s.rates) ?? 0,
+    [s.income, s.incomeCurrency, s.base, s.rates],
+  );
+  const plan = useMemo(() => buildPlan({ income, rules, budgets, bills, loans, payments, base: s.base, rates: s.rates, today }),
+    [income, rules, budgets, bills, loans, payments, s.base, s.rates, today]);
+  // A plan only counts as one once something has actually been planned.
+  const hasPlan = plan.everyday > 0 || plan.savings > 0;
+
   const f = useMemo(() => forecast({
     months: Number(span), today, available,
     settings: { base: s.base, rates: s.rates, income: s.income, incomeCurrency: s.incomeCurrency },
     bills, loans, payments, transactions: tx,
-  }), [span, today, available, s.base, s.rates, s.income, s.incomeCurrency, bills, loans, payments, tx]);
+    plan: hasPlan && basis === "plan" ? { everyday: plan.everyday, savings: plan.savings } : null,
+  }), [span, today, available, s.base, s.rates, s.income, s.incomeCurrency, bills, loans, payments, tx, hasPlan, basis, plan.everyday, plan.savings]);
 
   const points = f.months.map(m => ({ x: m.month, y: Math.round(m.closing), label: monthLabel(m.month, true) }));
   const surplus = (m: ForecastMonth) => m.income - m.out;
@@ -51,8 +65,14 @@ export function ForecastPage() {
             Your bills and repayments, projected from {money(available)} available today.
           </p>
         </div>
-        <Segmented value={span} onChange={setSpan} size="sm"
-          options={[{ value: "6", label: "6 months" }, { value: "12", label: "12 months" }]} />
+        <div className="flex flex-wrap items-center gap-2">
+          {hasPlan && (
+            <Segmented value={basis} onChange={setBasis} size="sm"
+              options={[{ value: "plan", label: "Your plan" }, { value: "history", label: "Recent spending" }]} />
+          )}
+          <Segmented value={span} onChange={setSpan} size="sm"
+            options={[{ value: "6", label: "6 months" }, { value: "12", label: "12 months" }]} />
+        </div>
       </header>
 
       {f.noIncome && (
@@ -123,6 +143,7 @@ export function ForecastPage() {
                 <th className="font-medium">Bills</th>
                 <th className="font-medium">Repayments</th>
                 <th className="font-medium">Everyday</th>
+                <th className="font-medium">Set aside</th>
                 <th className="font-medium">Left over</th>
                 <th className="font-medium">Balance</th>
               </tr>
@@ -158,6 +179,7 @@ export function ForecastPage() {
                     <td>{m.bills ? money(m.bills, { compact: true }) : "—"}</td>
                     <td>{m.repayments ? money(m.repayments, { compact: true }) : "—"}</td>
                     <td className="text-faint">{m.everyday ? money(m.everyday, { compact: true }) : "—"}</td>
+                    <td className="text-faint">{m.savings ? money(m.savings, { compact: true }) : "—"}</td>
                     <td className={cx(spare < 0 && "text-danger")}>{money(spare, { compact: true })}</td>
                     <td className={cx("font-medium", m.closing < 0 && "text-danger")}>{money(m.closing, { compact: true })}</td>
                   </tr>
@@ -169,13 +191,20 @@ export function ForecastPage() {
 
         <div className="mt-4 space-y-1.5 border-t border-border pt-3 text-[11.5px] text-faint">
           <p>
-            <b>Everyday</b> is {f.basedOnMonths
+            <b>Everyday</b> is {f.basis === "plan"
+              ? <>what <Link to="/plan" className="underline">your plan</Link> spends beyond what bills and repayments already commit, so nothing counts twice</>
+              : f.basedOnMonths
               ? <>your own average over the last {f.basedOnMonths} month{f.basedOnMonths === 1 ? "" : "s"}, with bills and repayments taken out so nothing counts twice</>
               : <>nothing yet — there aren't enough finished months to average, so only bills and repayments are counted and the picture is kinder than real life</>}.
           </p>
+          {f.basis === "plan" && f.months[0]?.savings > 0 && (
+            <p><b>Set aside</b> is what the plan saves each month. It leaves your available cash, so it is taken off here.</p>
+          )}
           <p>Bills already missed are carried into this month, because they still have to be paid.</p>
           <p>Money you lent isn't counted as coming back: it's theirs to repay, and hoping isn't a plan.</p>
-          <p>Saving into a fund isn't subtracted — the forecast follows cash, not what you've set aside for yourself.</p>
+          {f.basis === "history"
+            ? <p>Saving into a fund isn't subtracted here — on this basis the forecast follows what you've actually been spending, and a transfer into savings isn't spending.</p>
+            : <p>Money already sitting in a savings place isn't counted as available, so it is neither added nor taken off again.</p>}
         </div>
       </Panel>
 
