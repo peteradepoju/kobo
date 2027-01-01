@@ -17,7 +17,7 @@ import { downloadBackup } from "../lib/io";
 import { biometricAvailable, biometricOn, clearPin, disableBiometric, enableBiometric, hasPin, setPin } from "../lib/lock";
 import { askPermission, canNotify } from "../lib/notify";
 import { fetchRates, RatesError, setManualRate } from "../lib/rates";
-import { CURRENCIES, catEmoji, money as fmtMoney } from "../lib/money";
+import { CURRENCIES, catEmoji, convert, money as fmtMoney, parseAmount } from "../lib/money";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
 import { hapticsOn, setHaptics } from "../lib/haptics";
 import { forgetSyncMeta, syncNow, useSync } from "../lib/sync";
@@ -30,6 +30,7 @@ export function SettingsPage() {
       <h1 className="mb-5 text-3xl">Settings</h1>
       <div className="space-y-5">
         <MoneyCard />
+        <IncomeCard />
         <RatesCard />
         <CategoriesCard />
         <GoogleCard />
@@ -42,6 +43,63 @@ export function SettingsPage() {
       </div>
       <p className="mt-8 text-center text-[11px] text-faint">Kobo · {s.base} · built {__APP_VERSION__}</p>
     </Page>
+  );
+}
+
+/** What comes in each month: the one figure the forecast cannot work without. */
+function IncomeCard() {
+  const s = useSettings();
+  const [raw, setRaw] = useState(s.income ? String(s.income) : "");
+  const value = parseAmount(raw);
+  const inBase = value && s.incomeCurrency !== s.base ? convert(value, s.incomeCurrency, s.base, s.rates) : null;
+  return (
+    <Panel title="What comes in">
+      <p className="mb-3 text-[12px] text-muted">
+        Roughly what you expect each month. Kobo uses it to look ahead — which months are tight, and when the balance
+        dips — on the <Link to="/forecast" className="text-accent underline">forecast</Link>. It is never treated as money received:
+        only what you record is that.
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-0 flex-1 text-[12px] font-medium text-muted">
+          Each month
+          <input
+            inputMode="decimal" value={raw} aria-label="Monthly income"
+            onChange={e => setRaw(e.target.value)}
+            onBlur={() => setSettings({ income: parseAmount(raw) ?? 0 })}
+            placeholder="e.g. 250k"
+            className="field mt-1 h-11 tabular"
+          />
+        </label>
+        <label className="text-[12px] font-medium text-muted">
+          Paid in
+          <select
+            value={s.incomeCurrency}
+            onChange={e => setSettings({ incomeCurrency: e.target.value })}
+            aria-label="Income currency"
+            className="field mt-1 h-11 w-28"
+          >
+            {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
+          </select>
+        </label>
+        <label className="text-[12px] font-medium text-muted">
+          Payday
+          <select
+            value={s.payday}
+            onChange={e => setSettings({ payday: Number(e.target.value) })}
+            aria-label="Day of the month you are paid"
+            className="field mt-1 h-11 w-28"
+          >
+            <option value={0}>not sure</option>
+            {Array.from({ length: 31 }, (_, i) => i + 1).map(d => <option key={d} value={d}>{d}</option>)}
+          </select>
+        </label>
+      </div>
+      {inBase !== null && (
+        <p className="mt-2 text-[12px] text-muted">
+          About {fmtMoney(inBase, s.base)} a month at your rate — so the forecast moves when the rate does, rather than needing typing again.
+        </p>
+      )}
+    </Panel>
   );
 }
 

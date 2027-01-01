@@ -12,6 +12,7 @@ import { SavingsPage } from "./pages/savings";
 import { LoansPage } from "./pages/loans";
 import { BillsPage } from "./pages/bills";
 import { ReportsPage } from "./pages/reports";
+import { ForecastPage } from "./pages/forecast";
 import { SettingsPage } from "./pages/settings";
 import { ImportPage } from "./pages/import";
 import { CapturePage } from "./pages/capture";
@@ -35,7 +36,7 @@ function Keys() {
       // "g" then a letter goes somewhere, the way Cadence does it.
       if (Date.now() - g < 1200) {
         g = 0;
-        const to = { o: "/", e: "/transactions", b: "/bills", l: "/loans", s: "/savings", u: "/budgets", r: "/reports", c: "/settings" }[k];
+        const to = { o: "/", e: "/transactions", b: "/bills", l: "/loans", s: "/savings", u: "/budgets", r: "/reports", f: "/forecast", c: "/settings" }[k];
         if (to) { e.preventDefault(); nav(to); }
         return;
       }
@@ -84,6 +85,7 @@ export default function App() {
             <Route path="/savings" element={<SavingsPage />} />
             <Route path="/budgets" element={<BudgetsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/forecast" element={<ForecastPage />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/add" element={<CapturePage />} />

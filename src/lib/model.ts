@@ -111,6 +111,15 @@ export interface Settings {
   ratesAuto: boolean;
   /** Money you had before you started recording, added to the available balance. */
   opening: number;
+  /**
+   * What you expect to come in each month, for the forecast. Kept in its own currency
+   * because a salary paid in dollars moves with the rate, and the naira figure should
+   * move with it rather than being typed again.
+   */
+  income: number;
+  incomeCurrency: string;
+  /** The day of the month it lands, 1-31, or 0 when you'd rather not say. */
+  payday: number;
   /** Your own categories, and the built-in ones you've hidden. */
   ownExpense: string[];
   ownIncome: string[];
@@ -142,6 +151,9 @@ export const DEFAULT_SETTINGS: Settings = {
   ratesUpdated: null,
   ratesAuto: true,
   opening: 0,
+  income: 0,
+  incomeCurrency: "NGN",
+  payday: 0,
   ownExpense: [],
   ownIncome: [],
   hiddenCategories: [],

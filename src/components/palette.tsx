@@ -14,6 +14,7 @@ const PLACES = [
   { label: "Loans & owing", to: "/loans" },
   { label: "Savings", to: "/savings" },
   { label: "Budgets", to: "/budgets" },
+  { label: "Months ahead (forecast)", to: "/forecast" },
   { label: "Reports", to: "/reports" },
   { label: "Import", to: "/import" },
   { label: "Settings", to: "/settings" },
